@@ -1,0 +1,182 @@
+package com.example;
+
+import java.io.*;
+import javax.servlet.*;
+import javax.servlet.http.*;
+import java.sql.*;
+
+/*
+    Web Applications Using Servlets and JDBC/JSP Concepts (Single File)
+    Includes:
+    1. User Login (Part A)
+    2. Employee Record Display (Part B)
+    3. Student Attendance Submission (Part C)
+*/
+
+public class WebAppDemo extends HttpServlet {
+
+    // ---------- Handle GET Requests ----------
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        response.setContentType("text/html");
+        PrintWriter out = response.getWriter();
+
+        String action = request.getParameter("action");
+
+        if (action == null) {
+            // Default Menu Page
+            out.println("<html><body><h2>Web Applications Using Servlets & JDBC</h2>");
+            out.println("<ul>");
+            out.println("<li><a href='WebAppDemo?action=loginForm'>User Login</a></li>");
+            out.println("<li><a href='WebAppDemo?action=employee'>Employee Records</a></li>");
+            out.println("<li><a href='WebAppDemo?action=attendanceForm'>Student Attendance</a></li>");
+            out.println("</ul></body></html>");
+        }
+
+        // --------------- LOGIN FORM ---------------
+        else if (action.equals("loginForm")) {
+            out.println("<html><body><h2>User Login Form</h2>");
+            out.println("<form method='post' action='WebAppDemo?action=login'>");
+            out.println("Username: <input type='text' name='username' required><br><br>");
+            out.println("Password: <input type='password' name='password' required><br><br>");
+            out.println("<input type='submit' value='Login'>");
+            out.println("</form></body></html>");
+        }
+
+        // --------------- EMPLOYEE SECTION ---------------
+        else if (action.equals("employee")) {
+            String empid = request.getParameter("empid");
+
+            try {
+                Class.forName("com.mysql.cj.jdbc.Driver");
+                Connection con = DriverManager.getConnection("jdbc:mysql://localhost:3306/company", "root", "password");
+                Statement st = con.createStatement();
+                ResultSet rs;
+
+                if (empid != null && !empid.isEmpty()) {
+                    rs = st.executeQuery("SELECT * FROM Employee WHERE EmpID=" + empid);
+                } else {
+                    rs = st.executeQuery("SELECT * FROM Employee");
+                }
+
+                out.println("<html><body>");
+                out.println("<h2>Employee Records</h2>");
+                out.println("<form method='get' action='WebAppDemo'>");
+                out.println("<input type='hidden' name='action' value='employee'>");
+                out.println("Search by EmpID: <input type='text' name='empid'>");
+                out.println("<input type='submit' value='Search'><br><br>");
+                out.println("</form>");
+
+                out.println("<table border='1'><tr><th>EmpID</th><th>Name</th><th>Salary</th></tr>");
+                boolean has = false;
+                while (rs.next()) {
+                    has = true;
+                    out.println("<tr><td>" + rs.getInt("EmpID") + "</td><td>"
+                            + rs.getString("Name") + "</td><td>"
+                            + rs.getDouble("Salary") + "</td></tr>");
+                }
+                if (!has) out.println("<tr><td colspan='3' style='color:red;'>No Record Found</td></tr>");
+                out.println("</table><br>");
+                out.println("<a href='WebAppDemo'>Back to Main Menu</a>");
+                out.println("</body></html>");
+                con.close();
+            } catch (Exception e) {
+                out.println("<p style='color:red;'>Error: " + e.getMessage() + "</p>");
+            }
+        }
+
+        // --------------- ATTENDANCE FORM ---------------
+        else if (action.equals("attendanceForm")) {
+            out.println("<html><body><h2>Student Attendance Portal</h2>");
+            out.println("<form method='post' action='WebAppDemo?action=attendanceSubmit'>");
+            out.println("Student ID: <input type='text' name='studentId' required><br><br>");
+            out.println("Date: <input type='date' name='date' required><br><br>");
+            out.println("Status: <select name='status'><option>Present</option><option>Absent</option></select><br><br>");
+            out.println("<input type='submit' value='Submit Attendance'>");
+            out.println("</form>");
+            out.println("<br><a href='WebAppDemo'>Back to Main Menu</a>");
+            out.println("</body></html>");
+        }
+
+        else {
+            out.println("<h3>Invalid Action!</h3>");
+        }
+    }
+
+    // ---------- Handle POST Requests ----------
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
+
+        response.setContentType("text/html");
+        PrintWriter out = response.getWriter();
+        String action = request.getParameter("action");
+
+        // --------------- LOGIN VALIDATION ---------------
+        if (action.equals("login")) {
+            String user = request.getParameter("username");
+            String pass = request.getParameter("password");
+
+            out.println("<html><body>");
+            if ("admin".equals(user) && "1234".equals(pass)) {
+                out.println("<h2>Welcome, " + user + "!</h2>");
+            } else {
+                out.println("<h3 style='color:red;'>Invalid Username or Password!</h3>");
+            }
+            out.println("<a href='WebAppDemo'>Back to Main Menu</a>");
+            out.println("</body></html>");
+        }
+
+        // --------------- ATTENDANCE SUBMISSION ---------------
+        else if (action.equals("attendanceSubmit")) {
+            String sid = request.getParameter("studentId");
+            String date = request.getParameter("date");
+            String status = request.getParameter("status");
+
+            out.println("<html><body>");
+            try {
+                Class.forName("com.mysql.cj.jdbc.Driver");
+                Connection con = DriverManager.getConnection("jdbc:mysql://localhost:3306/school", "root", "password");
+
+                PreparedStatement ps = con.prepareStatement("INSERT INTO Attendance VALUES (?, ?, ?)");
+                ps.setInt(1, Integer.parseInt(sid));
+                ps.setString(2, date);
+                ps.setString(3, status);
+
+                int i = ps.executeUpdate();
+                if (i > 0) {
+                    out.println("<h2>Attendance Recorded Successfully!</h2>");
+                } else {
+                    out.println("<h3 style='color:red;'>Failed to record attendance.</h3>");
+                }
+
+                con.close();
+            } catch (Exception e) {
+                out.println("<p style='color:red;'>Error: " + e.getMessage() + "</p>");
+            }
+            out.println("<a href='WebAppDemo'>Back to Main Menu</a>");
+            out.println("</body></html>");
+        }
+    }
+}
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee" 
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee 
+         http://xmlns.jcp.org/xml/ns/javaee/web-app_3_1.xsd"
+         version="3.1">
+
+    <servlet>
+        <servlet-name>WebAppDemo</servlet-name>
+        <servlet-class>com.example.WebAppDemo</servlet-class>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>WebAppDemo</servlet-name>
+        <url-pattern>/WebAppDemo</url-pattern>
+    </servlet-mapping>
+
+    <welcome-file-list>
+        <welcome-file>WebAppDemo</welcome-file>
+    </welcome-file-list>
+</web-app>
